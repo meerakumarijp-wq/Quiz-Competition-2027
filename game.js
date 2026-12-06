@@ -3,7 +3,7 @@
    Developers: Rudra Kumar & Kumar Prakriti
    ========================================================================= */
 
-const DEFAULT_DEV_PASSWORD = "Rudra Kumar";
+const DEFAULT_DEV_PASSWORD = "2717130627";
 
 const FALLBACK_APP_SETTINGS = {
   easyReward: "MUNCH",
