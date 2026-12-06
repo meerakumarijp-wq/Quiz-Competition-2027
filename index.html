@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Quiz Competition 2027</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        ⚡ QUIZ COMPETITION <span>2027</span>
+        <span class="dev-credit">• Dev: Rudra Kumar &amp; Kumar Prakriti</span>
+      </div>
+      <div class="top-actions">
+        <button id="openStudioBtn" class="icon-btn dev-studio-btn" type="button" title="Developer Question &amp; Reward Studio">🛠️</button>
+        <div class="bonus-pill" title="Bonus points earned from Arcade Mini-Games">
+          🕹️ Arcade Bonus: <strong id="headerBonusPts">0</strong>
+        </div>
+        <div id="musicDeck" class="music-deck" role="group" aria-label="Music: mute or unmute each song"></div>
+        <button id="soundToggle" class="icon-btn" type="button" title="Toggle All Sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- PAGE 1: CLASS 1 TO 10 -->
+      <section id="classScreen" class="screen active">
+        <div class="hero">
+          <p class="eyebrow">ANNUAL KNOWLEDGE &amp; ARCADE ARENA • DEV: RUDRA KUMAR &amp; KUMAR PRAKRITI</p>
+          <h1>Select Your <span class="grad-text">Class</span></h1>
+          <p class="subtitle">All 100% correct in Easy = MUNCH, Medium/Normal = Milkybar, Hard = Silk!</p>
+        </div>
+
+        <div id="classGrid" class="class-grid"></div>
+
+        <!-- ARCADE MINI-GAMES SUITE (5 ALIGNED CARDS) -->
+        <div class="arcade-suite-header">
+          <span class="arcade-tag">BONUS ARCADE SUITE • PLAY ANYTIME</span>
+          <h2>5 Mini-Games to Boost Your Final Score</h2>
+          <p class="subtitle">Points earned in any mini-game add directly to your final total toward MUNCH, Milkybar &amp; Silk!</p>
+        </div>
+
+        <div class="arcade-games-grid">
+          <div class="arcade-section arcade-game-card">
+            <div class="arcade-info">
+              <div class="big-game-icon" aria-hidden="true">☄️</div>
+              <span class="arcade-tag">GAME 1 • DODGER &amp; COLLECTOR</span>
+              <h3>Meteor Star</h3>
+              <p>Click/tap falling meteors before they pass (+45★ / +15 rock). 3 shields!</p>
+            </div>
+            <button id="openMeteorBtn" class="arcade-play-btn" type="button">PLAY METEOR STAR ▶</button>
+          </div>
+
+          <div class="arcade-section arcade-game-card">
+            <div class="arcade-info">
+              <div class="big-game-icon" aria-hidden="true">🔢</div>
+              <span class="arcade-tag">GAME 2 • PATTERN MEMORY</span>
+              <h3>Sequence Lock</h3>
+              <p>Watch the 3×3 grid light up and repeat the exact sequence (+60 pts/wave).</p>
+            </div>
+            <button id="openSequenceBtn" class="arcade-play-btn" type="button">PLAY SEQUENCE LOCK ▶</button>
+          </div>
+
+          <div class="arcade-section arcade-game-card">
+            <div class="arcade-info">
+              <div class="big-game-icon" aria-hidden="true">📡</div>
+              <span class="arcade-tag">GAME 3 • PRECISION TIMING</span>
+              <h3>Frequency Lock</h3>
+              <p>Tap or press Space/Enter when the marker hits the glowing zone (+50 pts).</p>
+            </div>
+            <button id="openFrequencyBtn" class="arcade-play-btn" type="button">PLAY FREQUENCY LOCK ▶</button>
+          </div>
+
+          <div class="arcade-section arcade-game-card">
+            <div class="arcade-info">
+              <div class="big-game-icon" aria-hidden="true">🔤</div>
+              <span class="arcade-tag">GAME 4 • WORD CHALLENGE</span>
+              <h3>Tech Unscramble</h3>
+              <p>Unscramble science &amp; tech words from clues before time runs out (+55 pts).</p>
+            </div>
+            <button id="openUnscrambleBtn" class="arcade-play-btn" type="button">PLAY UNSCRAMBLE ▶</button>
+          </div>
+
+          <div class="arcade-section arcade-game-card">
+            <div class="arcade-info">
+              <div class="big-game-icon" aria-hidden="true">🏓</div>
+              <span class="arcade-tag">GAME 5 • PING PONG VS AI</span>
+              <h3>Ping Pong (vs AI)</h3>
+              <p>Outplay the AI paddle with W/S, ↑/↓, or touch/pointer (+35 pts per score).</p>
+            </div>
+            <button id="openPongBtn" class="arcade-play-btn" type="button">PLAY PING PONG ▶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DEVELOPER STUDIO SCREEN -->
+      <section id="devStudioScreen" class="screen">
+        <div class="hero compact">
+          <p class="eyebrow">DEVELOPER ACCESS • RUDRA KUMAR &amp; KUMAR PRAKRITI</p>
+          <h2>Question &amp; <span class="grad-text">Settings Studio</span></h2>
+          <p class="subtitle">Add, rewrite, or modify questions and reward rules directly—no code edits needed. Saved automatically in this browser.</p>
+        </div>
+
+        <div class="studio-card">
+          <div class="studio-tabs" role="tablist">
+            <button id="tabQuestionsBtn" class="studio-tab active" data-panel="studioQuestionsPanel" type="button">📝 Question Manager</button>
+            <button id="tabSettingsBtn" class="studio-tab" data-panel="studioSettingsPanel" type="button">🎁 Reward &amp; Quiz Settings</button>
+            <button id="tabAudioBtn" class="studio-tab" data-panel="studioAudioPanel" type="button">🎵 Audio Studio</button>
+            <button id="tabDashBtn" class="studio-tab" data-panel="studioDashPanel" type="button">📊 Dashboard</button>
+            <button id="tabToolsBtn" class="studio-tab" data-panel="studioToolsPanel" type="button">🧰 Dev Tools</button>
+          </div>
+
+          <!-- TAB 1: QUESTION MANAGER -->
+          <div id="studioQuestionsPanel" class="studio-panel active">
+            <div class="studio-filters">
+              <label class="studio-field">
+                <span>Class (1–10)</span>
+                <select id="studioClassSelect"></select>
+              </label>
+              <label class="studio-field">
+                <span>Subject</span>
+                <select id="studioSubjectSelect">
+                  <option value="maths">Mathematics</option>
+                  <option value="science">Science</option>
+                  <option value="sst">Social Science</option>
+                  <option value="english">English</option>
+                  <option value="computer">Computer</option>
+                  <option value="gk">General Knowledge</option>
+                </select>
+              </label>
+              <label class="studio-field">
+                <span>Difficulty</span>
+                <select id="studioLevelSelect">
+                  <option value="easy">Easy (All Correct = MUNCH)</option>
+                  <option value="normal">Normal / Medium (All Correct = Milkybar)</option>
+                  <option value="hard">Hard (All Correct = Silk)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="studio-editor-box">
+              <div class="studio-box-header">
+                <h3 id="studioFormTitle">➕ Add New Question</h3>
+                <button id="studioNewBtn" class="life-btn" type="button">+ New Question</button>
+              </div>
+
+              <label class="studio-field full-width">
+                <span>Question Text</span>
+                <input id="studioQInput" type="text" placeholder="Type or rewrite the question here..." />
+              </label>
+
+              <div class="studio-opts-grid">
+                <label class="studio-field">
+                  <span>Option 1</span>
+                  <input id="studioOpt0" type="text" placeholder="Option 1" />
+                </label>
+                <label class="studio-field">
+                  <span>Option 2</span>
+                  <input id="studioOpt1" type="text" placeholder="Option 2" />
+                </label>
+                <label class="studio-field">
+                  <span>Option 3</span>
+                  <input id="studioOpt2" type="text" placeholder="Option 3" />
+                </label>
+                <label class="studio-field">
+                  <span>Option 4</span>
+                  <input id="studioOpt3" type="text" placeholder="Option 4" />
+                </label>
+              </div>
+
+              <div class="studio-form-bottom">
+                <label class="studio-field">
+                  <span>Correct Option</span>
+                  <select id="studioCorrectSelect">
+                    <option value="0">Option 1</option>
+                    <option value="1">Option 2</option>
+                    <option value="2">Option 3</option>
+                    <option value="3">Option 4</option>
+                  </select>
+                </label>
+
+                <div class="studio-form-actions">
+                  <button id="studioSaveQuestionBtn" class="primary-btn" type="button">💾 Save Question</button>
+                  <button id="studioCancelEditBtn" class="secondary-btn" type="button" style="display:none;">Cancel</button>
+                </div>
+              </div>
+              <p id="studioStatusMsg" class="studio-status" aria-live="polite"></p>
+            </div>
+
+            <div class="studio-list-box">
+              <div class="studio-box-header">
+                <h3>Questions in Selected Slot (<span id="studioCountBadge">0</span>)</h3>
+                <button id="studioResetSlotBtn" class="life-btn" type="button">↺ Reset This Slot</button>
+              </div>
+              <div id="studioQuestionList" class="studio-q-list"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: REWARD & QUIZ SETTINGS -->
+          <div id="studioSettingsPanel" class="studio-panel">
+            <div class="studio-opts-grid">
+              <label class="studio-field">
+                <span>All-Correct Easy Reward</span>
+                <input id="cfgEasyReward" type="text" />
+              </label>
+              <label class="studio-field">
+                <span>All-Correct Medium/Normal Reward</span>
+                <input id="cfgNormalReward" type="text" />
+              </label>
+              <label class="studio-field">
+                <span>All-Correct Hard Reward</span>
+                <input id="cfgHardReward" type="text" />
+              </label>
+              <label class="studio-field">
+                <span>Questions Per Round</span>
+                <input id="cfgQuestionsPerRound" type="number" min="1" max="20" />
+              </label>
+              <label class="studio-field">
+                <span>Timer Seconds Per Question</span>
+                <input id="cfgTimerSeconds" type="number" min="5" max="60" />
+              </label>
+              <label class="studio-field">
+                <span>Developers Credit Label</span>
+                <input id="cfgDevNames" type="text" />
+              </label>
+            </div>
+
+            <div class="studio-toggle-row">
+              <label class="studio-checkbox">
+                <input id="cfgStrictAllCorrect" type="checkbox" />
+                <span>Require 100% all-correct answers in that difficulty for MUNCH / Milkybar / Silk tier rewards</span>
+              </label>
+            </div>
+
+            <div class="studio-form-actions" style="margin-top: 18px;">
+              <button id="studioSaveSettingsBtn" class="primary-btn" type="button">💾 Save Settings</button>
+              <button id="studioResetAllBtn" class="secondary-btn" type="button">🧹 Reset All Custom Data</button>
+            </div>
+            <p id="studioSettingsMsg" class="studio-status" aria-live="polite"></p>
+          </div>
+
+          <!-- TAB 3: AUDIO STUDIO -->
+          <div id="studioAudioPanel" class="studio-panel">
+            <div class="studio-editor-box">
+              <div class="studio-box-header">
+                <h3>🎶 Songs &amp; Playback</h3>
+                <span id="audioNowPlaying" class="studio-chip big">—</span>
+              </div>
+              <div class="audio-toggles">
+                <label class="studio-checkbox"><input id="audAutoplay" type="checkbox" /><span>Autoplay songs one after another</span></label>
+                <label class="studio-checkbox"><input id="audLoop" type="checkbox" /><span>Loop the playlist</span></label>
+                <label class="studio-checkbox"><input id="audShuffle" type="checkbox" /><span>Shuffle order</span></label>
+              </div>
+              <div class="studio-opts-grid">
+                <label class="studio-field"><span>Music volume <b id="audMusicVolLabel"></b></span>
+                  <input id="audMusicVol" type="range" min="0" max="100" /></label>
+                <label class="studio-field"><span>Sound-effect volume <b id="audSfxVolLabel"></b></span>
+                  <input id="audSfxVol" type="range" min="0" max="100" /></label>
+              </div>
+              <div id="audioTrackList" class="audio-track-list"></div>
+            </div>
+
+            <div class="studio-editor-box">
+              <div class="studio-box-header">
+                <h3>🎯 Which Sound Plays When</h3>
+                <button id="audResetBtn" class="life-btn" type="button">↺ Reset audio settings</button>
+              </div>
+              <label class="studio-field" style="max-width: 260px; margin-bottom: 12px;">
+                <span>Countdown ticking starts at (seconds left)</span>
+                <input id="audTickSeconds" type="number" min="1" max="10" />
+              </label>
+              <div id="audioMapList" class="audio-map-list"></div>
+              <p id="audioStatusMsg" class="studio-status" aria-live="polite"></p>
+            </div>
+          </div>
+
+          <!-- TAB 4: DASHBOARD -->
+          <div id="studioDashPanel" class="studio-panel">
+            <div id="dashTiles" class="dash-tiles"></div>
+            <div class="studio-editor-box">
+              <div class="studio-box-header">
+                <h3>🗺️ Question Coverage <small class="dim">(Easy · Medium · Hard) — tap a cell to edit</small></h3>
+              </div>
+              <div class="dash-table-wrap"><table id="dashTable" class="dash-table"></table></div>
+            </div>
+            <div class="studio-editor-box">
+              <div class="studio-box-header">
+                <h3>🩺 Health Check</h3>
+                <button id="dashHealthBtn" class="life-btn" type="button">Run Health Check</button>
+              </div>
+              <div id="dashHealthOut" class="dash-health"></div>
+            </div>
+            <div class="studio-editor-box">
+              <div class="studio-box-header">
+                <h3>📈 Recent Rounds</h3>
+                <button id="dashClearStatsBtn" class="life-btn" type="button">🧹 Clear stats</button>
+              </div>
+              <div id="dashRecent"></div>
+            </div>
+          </div>
+
+          <!-- TAB 5: DEV TOOLS -->
+          <div id="studioToolsPanel" class="studio-panel">
+            <div class="studio-editor-box">
+              <div class="studio-box-header"><h3>🧪 Debug Switches &amp; Shortcuts</h3></div>
+              <div class="audio-toggles">
+                <label class="studio-checkbox"><input id="devShowAnswer" type="checkbox" /><span>Highlight the correct answer during quizzes</span></label>
+                <label class="studio-checkbox"><input id="devFreezeTimer" type="checkbox" /><span>Freeze the question timer</span></label>
+              </div>
+              <p class="subtitle" style="font-size: 0.84rem; margin-bottom: 12px;">Switches only work while the studio is unlocked.</p>
+              <div class="studio-form-actions">
+                <button id="devAddBonusBtn" class="life-btn" type="button">+500 Arcade Bonus</button>
+                <button id="devResetBonusBtn" class="life-btn" type="button">Reset Arcade Bonus</button>
+                <button id="devLockBtn" class="life-btn" type="button">🔒 Lock Studio now</button>
+              </div>
+              <p id="devToolsMsg" class="studio-status" aria-live="polite"></p>
+            </div>
+
+            <div class="studio-editor-box">
+              <div class="studio-box-header"><h3>🔍 Search All Questions</h3></div>
+              <div class="search-row">
+                <input id="searchInput" type="text" placeholder="Search question or option text..." />
+                <button id="searchBtn" class="primary-btn" type="button">Search</button>
+              </div>
+              <div id="searchResults" class="studio-q-list" style="margin-top: 12px;"></div>
+            </div>
+
+            <div class="studio-editor-box">
+              <div class="studio-box-header"><h3>📥 Bulk Add Questions</h3></div>
+              <p class="subtitle" style="font-size: 0.86rem; margin: 0 0 10px;">
+                Target: <strong id="bulkTarget"></strong> (change it in the Question Manager filters).<br />
+                One question per line: <code>Question | Option 1 | Option 2 | Option 3 | Option 4 | Correct (1-4)</code>
+              </p>
+              <textarea id="bulkInput" class="dev-textarea" rows="5" placeholder="What is 2 + 2? | 3 | 4 | 5 | 6 | 2"></textarea>
+              <div class="studio-form-actions" style="margin-top: 10px;">
+                <button id="bulkPreviewBtn" class="life-btn" type="button">Check lines</button>
+                <button id="bulkImportBtn" class="primary-btn" type="button">Add to slot</button>
+              </div>
+              <p id="bulkMsg" class="studio-status" aria-live="polite"></p>
+            </div>
+
+            <div class="studio-editor-box">
+              <div class="studio-box-header"><h3>💾 Backup &amp; Restore</h3></div>
+              <div class="studio-form-actions">
+                <button id="backupExportBtn" class="primary-btn" type="button">⬇ Export backup (.json)</button>
+                <label class="secondary-btn file-btn">⬆ Import backup
+                  <input id="backupImportInput" type="file" accept="application/json,.json" hidden />
+                </label>
+              </div>
+              <p id="backupMsg" class="studio-status" aria-live="polite"></p>
+            </div>
+
+            <div class="studio-editor-box">
+              <div class="studio-box-header">
+                <h3>🧾 Live Log</h3>
+                <button id="devLogClearBtn" class="life-btn" type="button">Clear</button>
+              </div>
+              <pre id="devLogOut" class="dev-log">(no events yet)</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-footer-actions">
+          <button class="back-btn" id="studioBackBtn" type="button">← Back to Main Screen</button>
+          <button class="back-btn" id="studioFooterLockBtn" type="button">🔒 Lock Studio</button>
+        </div>
+      </section>
+
+      <!-- SEPARATE MINI-GAME 1 SCREEN: METEOR STAR -->
+      <section id="meteorScreen" class="screen">
+        <div class="hud">
+          <div class="hud-pill">☄️ METEOR STAR</div>
+          <div class="hud-pill">Bonus Earned: <strong id="meteorScore">0</strong></div>
+          <div class="hud-pill">Shields: <strong id="meteorLives">3</strong></div>
+        </div>
+
+        <div class="arcade-canvas-wrap">
+          <canvas id="meteorCanvas" width="760" height="430"></canvas>
+        </div>
+        <p class="subtitle" style="margin-top: 10px; margin-bottom: 14px; font-size: 0.94rem;">
+          Click or tap falling meteors to blast them before they escape past the bottom!
+        </p>
+
+        <div class="lifelines">
+          <button id="restartMeteorBtn" class="life-btn" type="button">🔄 Play Again</button>
+          <button id="saveMeteorExitBtn" class="back-btn" style="margin-top: 0;" type="button">✔ Save Points &amp; Back to Main Page</button>
+        </div>
+      </section>
+
+      <!-- SEPARATE MINI-GAME 2 SCREEN: SEQUENCE LOCK -->
+      <section id="sequenceScreen" class="screen">
+        <div class="hud">
+          <div class="hud-pill">🔢 SEQUENCE LOCK</div>
+          <div class="hud-pill">Wave: <strong id="sequenceWave">1</strong></div>
+          <div class="hud-pill">Bonus Earned: <strong id="sequenceScore">0</strong></div>
+        </div>
+
+        <div class="mini-panel">
+          <p id="sequenceStatus" class="subtitle" style="margin-bottom: 16px; font-weight: 700; color: #fff;">
+            Watch the pattern...
+          </p>
+          <div id="sequenceGrid" class="sequence-grid"></div>
+        </div>
+
+        <div class="lifelines">
+          <button id="restartSequenceBtn" class="life-btn" type="button">🔄 Play Again</button>
+          <button id="saveSequenceExitBtn" class="back-btn" style="margin-top: 0;" type="button">✔ Save Points &amp; Back to Main Page</button>
+        </div>
+      </section>
+
+      <!-- SEPARATE MINI-GAME 3 SCREEN: FREQUENCY LOCK -->
+      <section id="frequencyScreen" class="screen">
+        <div class="hud">
+          <div class="hud-pill">📡 FREQUENCY LOCK</div>
+          <div class="hud-pill">Locks: <strong id="frequencyStreak">0</strong></div>
+          <div class="hud-pill">Bonus Earned: <strong id="frequencyScore">0</strong></div>
+        </div>
+
+        <div class="arcade-canvas-wrap">
+          <canvas id="frequencyCanvas" width="760" height="320"></canvas>
+        </div>
+        <p class="subtitle" style="margin-top: 10px; margin-bottom: 14px; font-size: 0.94rem;">
+          Click/tap the canvas or press <strong>Space / Enter</strong> when the white bar is inside the glowing zone!
+        </p>
+
+        <div class="lifelines">
+          <button id="restartFrequencyBtn" class="life-btn" type="button">🔄 Play Again</button>
+          <button id="saveFrequencyExitBtn" class="back-btn" style="margin-top: 0;" type="button">✔ Save Points &amp; Back to Main Page</button>
+        </div>
+      </section>
+
+      <!-- SEPARATE MINI-GAME 4 SCREEN: TECH UNSCRAMBLE -->
+      <section id="unscrambleScreen" class="screen">
+        <div class="hud">
+          <div class="hud-pill">🔤 TECH UNSCRAMBLE</div>
+          <div class="hud-pill">Solved: <strong id="unscrambleSolved">0</strong></div>
+          <div class="hud-pill">Bonus Earned: <strong id="unscrambleScore">0</strong></div>
+        </div>
+
+        <div class="mini-panel">
+          <p id="unscrambleHint" class="eyebrow" style="margin-bottom: 8px;">Hint: Loading...</p>
+          <div id="unscrambleLetters" class="scrambled-word">S C R A M B L E</div>
+          <div id="unscrambleChoices" class="options-grid" style="margin-top: 18px;"></div>
+          <p id="unscrambleFeedback" class="subtitle" style="margin-top: 14px; min-height: 22px; font-weight: 700;"></p>
+        </div>
+
+        <div class="lifelines">
+          <button id="restartUnscrambleBtn" class="life-btn" type="button">🔄 Play Again</button>
+          <button id="saveUnscrambleExitBtn" class="back-btn" style="margin-top: 0;" type="button">✔ Save Points &amp; Back to Main Page</button>
+        </div>
+      </section>
+
+      <!-- SEPARATE MINI-GAME 5 SCREEN: PING PONG VS AI -->
+      <section id="pongScreen" class="screen">
+        <div class="hud">
+          <div class="hud-pill">🏓 PING PONG VS AI</div>
+          <div class="hud-pill">You: <strong id="pongPlayerPts">0</strong></div>
+          <div class="hud-pill">AI: <strong id="pongAiPts">0</strong></div>
+          <div class="hud-pill">Arcade Bonus: <strong id="pongBonus">0</strong></div>
+        </div>
+
+        <div class="arcade-canvas-wrap">
+          <canvas id="pongCanvas" width="760" height="430"></canvas>
+        </div>
+        <p class="subtitle" style="margin-top: 10px; margin-bottom: 14px; font-size: 0.94rem;">
+          Move your cyan paddle with <strong>W / S</strong>, <strong>↑ / ↓</strong>, or drag/touch on the court
+        </p>
+
+        <div class="lifelines">
+          <button id="resetArcadePtsBtn" class="life-btn" type="button">🧹 Reset Arcade Points</button>
+          <button id="restartPongBtn" class="life-btn" type="button">🔄 Restart Match</button>
+          <button id="savePongExitBtn" class="back-btn" style="margin-top: 0;" type="button">✔ Save Points &amp; Back to Main Page</button>
+        </div>
+      </section>
+
+      <!-- PAGE 2A: CLASSES 1 TO 5 -->
+      <section id="subjectScreen1to5" class="screen">
+        <div class="stage-banner junior">STAGE 1 • JUNIOR WING (CLASSES 1 – 5)</div>
+        <div class="hero compact">
+          <h2>Choose a <span class="grad-text">Subject</span></h2>
+          <p class="subtitle">Foundation level questions tailored for Classes 1 to 5.</p>
+        </div>
+        <div id="subjects1to5" class="subject-grid"></div>
+        <button class="back-btn" data-back="classScreen" type="button">← Back to Classes</button>
+      </section>
+
+      <!-- PAGE 2B: CLASSES 6 TO 8 -->
+      <section id="subjectScreen6to8" class="screen">
+        <div class="stage-banner middle">STAGE 2 • MIDDLE WING (CLASSES 6 – 8)</div>
+        <div class="hero compact">
+          <h2>Choose a <span class="grad-text">Subject</span></h2>
+          <p class="subtitle">Concept &amp; application questions tailored for Classes 6 to 8.</p>
+        </div>
+        <div id="subjects6to8" class="subject-grid"></div>
+        <button class="back-btn" data-back="classScreen" type="button">← Back to Classes</button>
+      </section>
+
+      <!-- PAGE 2C: CLASSES 9 TO 10 -->
+      <section id="subjectScreen9to10" class="screen">
+        <div class="stage-banner senior">STAGE 3 • SENIOR WING (CLASSES 9 – 10)</div>
+        <div class="hero compact">
+          <h2>Choose a <span class="grad-text">Subject</span></h2>
+          <p class="subtitle">Board-level analytical &amp; problem-solving questions for Classes 9 to 10.</p>
+        </div>
+        <div id="subjects9to10" class="subject-grid"></div>
+        <button class="back-btn" data-back="classScreen" type="button">← Back to Classes</button>
+      </section>
+
+      <!-- PAGE 3: DIFFICULTY LEVEL -->
+      <section id="levelScreen" class="screen">
+        <div class="hero compact">
+          <p id="levelContextTag" class="eyebrow">CLASS • SUBJECT</p>
+          <h2>Select <span class="grad-text">Difficulty</span></h2>
+          <p class="subtitle">100% all correct unlocks MUNCH (Easy), Milkybar (Medium), or Silk (Hard)!</p>
+        </div>
+
+        <div class="level-grid">
+          <button class="level-card easy" data-level="easy" type="button">
+            <span class="lvl-badge">EASY</span>
+            <h3>Warm-Up</h3>
+            <p>All correct in Easy wins MUNCH</p>
+            <span class="pts-tag">+100 pts / question</span>
+          </button>
+
+          <button class="level-card normal" data-level="normal" type="button">
+            <span class="lvl-badge">MEDIUM / NORMAL</span>
+            <h3>Challenger</h3>
+            <p>All correct in Medium wins Milkybar</p>
+            <span class="pts-tag">+150 pts / question</span>
+          </button>
+
+          <button class="level-card hard" data-level="hard" type="button">
+            <span class="lvl-badge">HARD</span>
+            <h3>Grandmaster</h3>
+            <p>All correct in Hard wins Silk</p>
+            <span class="pts-tag">+200 pts / question</span>
+          </button>
+        </div>
+
+        <button class="back-btn" id="backToSubjectsBtn" type="button">← Back to Subjects</button>
+      </section>
+
+      <!-- QUIZ ARENA -->
+      <section id="quizScreen" class="screen">
+        <div class="hud">
+          <div class="hud-pill" id="contextPill">Class 1 • GK • EASY</div>
+          <div class="hud-pill">Question <strong id="progressText">1 / 5</strong></div>
+          <div class="hud-pill">Score: <strong id="scoreText">0</strong> <span id="streakBadge" class="streak"></span></div>
+          <div class="hud-pill timer-box">⏱ <strong id="timerText">10</strong>s</div>
+        </div>
+
+        <div class="lifelines">
+          <button id="fiftyBtn" class="life-btn" type="button">🌗 50:50</button>
+          <button id="timeBtn" class="life-btn" type="button">⏳ +10s Time</button>
+          <button id="quitQuizBtn" class="life-btn" type="button">🏠 Quit</button>
+        </div>
+
+        <div class="question-card">
+          <h2 id="questionText" class="question-text">Loading question...</h2>
+          <div id="optionsGrid" class="options-grid"></div>
+        </div>
+      </section>
+
+      <!-- RESULTS & REWARD SCREEN -->
+      <section id="resultScreen" class="screen">
+        <div class="result-card">
+          <div id="rankBadge" class="rank-badge">S</div>
+          <p id="resultMeta" class="eyebrow">CLASS • SUBJECT • LEVEL</p>
+          <h2>Quiz <span class="grad-text">Completed!</span></h2>
+
+          <div class="score-breakdown">
+            <div><span>Quiz Score</span><strong id="quizOnlyScore">0</strong></div>
+            <div><span>Arcade Bonus</span><strong id="arcadeBonusScore">0</strong></div>
+            <div class="grand"><span>Grand Total</span><strong id="finalScore">0</strong></div>
+          </div>
+
+          <p id="accuracyText" class="subtitle"></p>
+
+          <div class="reward-box">
+            <span class="reward-label">🎁 REWARD UNLOCKED</span>
+            <div id="rewardName" class="reward-name">MUNCH</div>
+            <p id="rewardTier" class="reward-tier">All correct in Easy = MUNCH • Medium = Milkybar • Hard = Silk</p>
+          </div>
+
+          <div class="result-actions">
+            <button id="restartBtn" class="primary-btn" type="button">Play Again</button>
+            <button id="homeBtn" class="secondary-btn" type="button">Change Class / Subject</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Quiz Competition 2027</span>
+      <span>•</span>
+      <span id="footerDevNames">Developers: Rudra Kumar &amp; Kumar Prakriti</span>
+    </footer>
+  </div>
+
+  <!-- DEVELOPER PASSWORD GATE -->
+  <div id="devGate" class="gate-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="devGateTitle">
+    <div class="gate-card">
+      <div class="gate-icon" aria-hidden="true">🔐</div>
+      <h3 id="devGateTitle">Developer Access</h3>
+      <p class="subtitle">Enter the developer password to open the Studio.</p>
+      <div class="gate-input-row">
+        <input id="devGateInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Password" maxlength="64" aria-label="Developer password" />
+        <button id="devGateEye" class="icon-btn" type="button" aria-label="Show or hide password">👁️</button>
+      </div>
+      <p id="devGateMsg" class="studio-status" aria-live="polite"></p>
+      <div class="studio-form-actions gate-actions">
+        <button id="devGateSubmit" class="primary-btn" type="button">Unlock</button>
+        <button id="devGateCancel" class="secondary-btn" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="audio.js"></script>
+  <script src="studio-plus.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
