@@ -293,8 +293,34 @@ function syncSoundMasterState() {
       ctx.fillStyle = `rgba(${p.hue}, 0.38)`;
       ctx.fill();
     }
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i];
+      c.x += c.vx;
+      c.y += c.vy;
+      c.vy += 0.14;
+      c.life -= 1;
+      ctx.fillStyle = c.color;
+      ctx.fillRect(c.x, c.y, c.size, c.size * 0.6);
+      if (c.life <= 0 || c.y > height + 20) confetti.splice(i, 1);
+    }
     requestAnimationFrame(renderFrame);
   }
+
+  const confetti = [];
+  window.launchConfetti = function (count = 85) {
+    const colors = ["#22d3ee", "#a855f7", "#ec4899", "#10b981", "#fbbf24"];
+    for (let i = 0; i < count; i++) {
+      confetti.push({
+        x: width * (0.2 + Math.random() * 0.6),
+        y: height * 0.25,
+        vx: (Math.random() - 0.5) * 9,
+        vy: -3 - Math.random() * 7,
+        size: 5 + Math.random() * 5,
+        color: colors[i % colors.length],
+        life: 90 + Math.floor(Math.random() * 50)
+      });
+    }
+  };
 
   requestAnimationFrame(renderFrame);
 })();
@@ -334,6 +360,72 @@ function updateBonusHeader() {
   }
 }
 
+const LEADERBOARD_KEY = "qc2027_leaderboard_v1";
+const PLAYER_NAME_KEY = "qc2027_player_name_v1";
+
+function getPlayerName() {
+  const inp = document.getElementById("playerNameInput");
+  const val = inp ? inp.value.trim() : "";
+  if (val) return val;
+  try {
+    return localStorage.getItem(PLAYER_NAME_KEY) || "Challenger";
+  } catch (_) {
+    return "Challenger";
+  }
+}
+
+function loadLeaderboard() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LEADERBOARD_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function recordLeaderboardEntry(entry) {
+  const list = loadLeaderboard();
+  list.push(entry);
+  list.sort((a, b) => b.score - a.score);
+  const top = list.slice(0, 5);
+  try {
+    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(top));
+  } catch (_) {}
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const box = document.getElementById("leaderboardBox");
+  const bestBadge = document.getElementById("playerBestBadge");
+  const list = loadLeaderboard();
+  if (bestBadge) {
+    bestBadge.textContent = `Best: ${list.length ? list[0].score : 0} pts`;
+  }
+  if (!box) return;
+  if (!list.length) {
+    box.innerHTML = `<div class="leaderboard-head"><h3>🏆 Hall of Fame (Top 5)</h3><span class="lb-meta">Complete a quiz round to set the first record!</span></div>`;
+    return;
+  }
+  const rows = list
+    .map(
+      (item, idx) => `
+      <div class="lb-row">
+        <span class="lb-rank">#${idx + 1}</span>
+        <span class="lb-name">${item.name}</span>
+        <span class="lb-meta">Class ${item.cls} • ${item.subject} (${item.level})</span>
+        <span class="lb-pts">${item.score} pts</span>
+      </div>`
+    )
+    .join("");
+  box.innerHTML = `
+    <div class="leaderboard-head">
+      <h3>🏆 Hall of Fame (Top 5)</h3>
+      <span class="lb-meta">Saved on this browser</span>
+    </div>
+    <div class="leaderboard-list">${rows}</div>
+  `;
+}
+
 function applyBrandingFromSettings() {
   const settings = safeGetSettings();
   const headerDev = document.querySelector(".top-bar .dev-credit");
@@ -343,6 +435,14 @@ function applyBrandingFromSettings() {
   const footerDev = document.getElementById("footerDevNames");
   if (footerDev) {
     footerDev.textContent = `Developers: ${settings.devNames}`;
+  }
+  const classSub = document.getElementById("classRewardSubtitle");
+  if (classSub) {
+    classSub.textContent = `All 100% correct in Easy = ${settings.easyReward}, Medium/Normal = ${settings.normalReward}, Hard = ${settings.hardReward}!`;
+  }
+  const lvlSub = document.getElementById("levelRewardSubtitle");
+  if (lvlSub) {
+    lvlSub.textContent = `100% all correct unlocks ${settings.easyReward} (Easy), ${settings.normalReward} (Medium), or ${settings.hardReward} (Hard)!`;
   }
 }
 
@@ -609,6 +709,7 @@ function renderCurrentQuestion(secondsForQ) {
 
   const showCheat = Boolean(studioState.unlocked && document.getElementById("devShowAnswer")?.checked);
 
+  const letters = ["A", "B", "C", "D"];
   if (optionsGrid) {
     optionsGrid.innerHTML = "";
     qObj.opts.forEach((optText, idx) => {
@@ -616,7 +717,14 @@ function renderCurrentQuestion(secondsForQ) {
       btn.type = "button";
       btn.className = "option-btn";
       btn.dataset.idx = String(idx);
-      btn.textContent = optText;
+      const keyBadge = document.createElement("span");
+      keyBadge.className = "opt-key";
+      keyBadge.textContent = letters[idx] || String(idx + 1);
+      const lbl = document.createElement("span");
+      lbl.className = "opt-label";
+      lbl.textContent = optText;
+      btn.appendChild(keyBadge);
+      btn.appendChild(lbl);
       if (showCheat && idx === qObj.ans) {
         btn.classList.add("is-correct");
       }
@@ -625,10 +733,10 @@ function renderCurrentQuestion(secondsForQ) {
     });
   }
 
-  startQuestionTimer();
+  startQuestionTimer(Number(secondsForQ) || settings.timerSeconds || 10);
 }
 
-function startQuestionTimer() {
+function startQuestionTimer(maxSec = 10) {
   if (gameState.timerInterval !== null) {
     clearInterval(gameState.timerInterval);
     gameState.timerInterval = null;
@@ -636,11 +744,19 @@ function startQuestionTimer() {
 
   const timerText = document.getElementById("timerText");
   const timerBox = document.querySelector(".timer-box");
+  const timerBarFill = document.getElementById("timerBarFill");
+  const totalSec = Math.max(1, Number(maxSec) || gameState.timerLeft || 10);
 
   function syncTimerUi() {
     if (timerText) timerText.textContent = String(gameState.timerLeft);
     if (timerBox) {
       timerBox.classList.toggle("is-urgent", gameState.timerLeft <= 3);
+    }
+    if (timerBarFill) {
+      const pct = Math.max(0, Math.min(100, (gameState.timerLeft / totalSec) * 100));
+      timerBarFill.style.width = `${pct}%`;
+      timerBarFill.classList.toggle("is-urgent", gameState.timerLeft <= 3);
+      timerBarFill.classList.toggle("is-warn", gameState.timerLeft > 3 && gameState.timerLeft <= 5);
     }
     if (typeof AudioManager !== "undefined") {
       AudioManager.tickForTime(gameState.timerLeft);
@@ -854,7 +970,19 @@ function finishQuizRound() {
   if (rewardName) rewardName.textContent = rewardTitle;
   if (rewardTier) rewardTier.textContent = rewardSub;
 
+  recordLeaderboardEntry({
+    name: getPlayerName(),
+    cls: gameState.selectedClass,
+    subject: gameState.selectedSubjectLabel,
+    level: lvlTag,
+    score: grandTotal
+  });
+
   showScreen("resultScreen");
+
+  if (qualifiesForTier && typeof window.launchConfetti === "function") {
+    window.launchConfetti(110);
+  }
 
   if (typeof AudioManager !== "undefined") {
     if (accuracy === 100) AudioManager.playEvent("perfect");
@@ -881,20 +1009,24 @@ function startMeteorGame() {
   const ctx = canvas.getContext("2d");
   let localBonus = 0;
   let shields = 3;
+  let combo = 0;
   let meteors = [];
+  let sparks = [];
   let spawnTimer = 0;
   let animId = null;
   let stopped = false;
 
   function syncHud() {
-    if (scoreEl) scoreEl.textContent = String(localBonus);
+    if (scoreEl) scoreEl.textContent = combo >= 3 ? `${localBonus} (🔥${Math.min(3, 1 + Math.floor(combo / 3))}x)` : String(localBonus);
     if (livesEl) livesEl.textContent = String(shields);
   }
 
   function resetRound() {
     localBonus = 0;
     shields = 3;
+    combo = 0;
     meteors = [];
+    sparks = [];
     spawnTimer = 0;
     syncHud();
   }
@@ -929,8 +1061,21 @@ function startMeteorGame() {
       const dx = pt.x - m.x;
       const dy = pt.y - m.y;
       if (Math.hypot(dx, dy) <= m.r + 12) {
-        const earned = awardArcadePoints(m.isStar ? 45 : 15);
+        combo += 1;
+        const mult = Math.min(3, 1 + Math.floor(combo / 3));
+        const earned = awardArcadePoints((m.isStar ? 45 : 15) * mult);
         localBonus += earned;
+        for (let k = 0; k < 12; k++) {
+          const ang = (Math.PI * 2 * k) / 12;
+          sparks.push({
+            x: m.x,
+            y: m.y,
+            vx: Math.cos(ang) * (2 + Math.random() * 2.5),
+            vy: Math.sin(ang) * (2 + Math.random() * 2.5),
+            color: m.isStar ? "#fbbf24" : "#22d3ee",
+            life: 22
+          });
+        }
         syncHud();
         if (m.isStar) playRewardSound();
         else playCorrectSound();
@@ -973,12 +1118,23 @@ function startMeteorGame() {
 
         if (m.y - m.r > canvas.height) {
           meteors.splice(i, 1);
+          combo = 0;
           shields = Math.max(0, shields - 1);
           syncHud();
           playWrongSound();
           if (shields === 0) break;
         }
       }
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.life -= 1;
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
+      if (s.life <= 0) sparks.splice(i, 1);
     }
 
     if (shields <= 0) {
@@ -995,6 +1151,37 @@ function startMeteorGame() {
         canvas.width / 2,
         canvas.height / 2 + 20
       );
+    }
+
+    const gpM = getActiveGamepad();
+    if (gpM) {
+      gamepadRuntime.meteorAimX = Math.max(20, Math.min(canvas.width - 20, gamepadRuntime.meteorAimX + gpAxis(gpM, 0) * 7.5));
+      gamepadRuntime.meteorAimY = Math.max(20, Math.min(canvas.height - 20, gamepadRuntime.meteorAimY + gpAxis(gpM, 1) * 7.5));
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gamepadRuntime.meteorAimX, gamepadRuntime.meteorAimY, 18, 0, Math.PI * 2);
+      ctx.moveTo(gamepadRuntime.meteorAimX - 24, gamepadRuntime.meteorAimY);
+      ctx.lineTo(gamepadRuntime.meteorAimX + 24, gamepadRuntime.meteorAimY);
+      ctx.moveTo(gamepadRuntime.meteorAimX, gamepadRuntime.meteorAimY - 24);
+      ctx.lineTo(gamepadRuntime.meteorAimX, gamepadRuntime.meteorAimY + 24);
+      ctx.stroke();
+      if (gpJustPressed(gpM, 0) && shields > 0) {
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const m = meteors[i];
+          if (Math.hypot(gamepadRuntime.meteorAimX - m.x, gamepadRuntime.meteorAimY - m.y) <= m.r + 18) {
+            combo += 1;
+            const mult = Math.min(3, 1 + Math.floor(combo / 3));
+            localBonus += awardArcadePoints((m.isStar ? 45 : 15) * mult);
+            syncHud();
+            triggerGamepadRumble(90, 0.35, 0.35);
+            if (m.isStar) playRewardSound();
+            else playCorrectSound();
+            meteors.splice(i, 1);
+            break;
+          }
+        }
+      }
     }
 
     animId = requestAnimationFrame(loop);
@@ -1056,11 +1243,12 @@ function startSequenceGame() {
     if (scoreEl) scoreEl.textContent = String(localBonus);
   }
 
+  const SEQ_NOTES = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
   function lightTile(idx, ms = 340) {
     const tile = tiles[idx];
     if (!tile) return;
     tile.classList.add("is-lit");
-    playClickSound();
+    playTone(SEQ_NOTES[idx % SEQ_NOTES.length], 0.16, "triangle", 0.08);
     const t = setTimeout(() => {
       tile.classList.remove("is-lit");
     }, ms);
@@ -1202,14 +1390,17 @@ function startFrequencyGame() {
 
   function attemptLock() {
     const hit = markerX >= zoneStart && markerX <= zoneStart + zoneWidth;
+    const center = zoneStart + zoneWidth / 2;
+    const bullseye = Math.abs(markerX - center) <= Math.max(10, zoneWidth * 0.18);
     if (hit) {
       locks += 1;
-      const earned = awardArcadePoints(50);
+      const earned = awardArcadePoints(bullseye ? 85 : 50);
       localBonus += earned;
       syncHud();
-      flashMsg = `LOCKED! +${earned} pts`;
-      flashTimer = 36;
-      playCorrectSound();
+      flashMsg = bullseye ? `PERFECT BULLSEYE! +${earned} pts` : `LOCKED! +${earned} pts`;
+      flashTimer = 40;
+      if (bullseye) playRewardSound();
+      else playCorrectSound();
       randomizeZone();
     } else {
       flashMsg = "MISSED! Try again";
@@ -1237,11 +1428,15 @@ function startFrequencyGame() {
     ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
     ctx.fillRect(50, trackY, canvas.width - 100, trackH);
 
-    ctx.fillStyle = "rgba(34, 211, 238, 0.35)";
+    ctx.fillStyle = "rgba(34, 211, 238, 0.32)";
     ctx.fillRect(zoneStart, trackY, zoneWidth, trackH);
     ctx.strokeStyle = "#22d3ee";
     ctx.lineWidth = 2;
     ctx.strokeRect(zoneStart, trackY, zoneWidth, trackH);
+
+    const bullW = Math.max(16, zoneWidth * 0.32);
+    ctx.fillStyle = "rgba(251, 191, 36, 0.48)";
+    ctx.fillRect(zoneStart + (zoneWidth - bullW) / 2, trackY, bullW, trackH);
 
     markerX += dir * speed;
     if (markerX <= 54) {
@@ -1279,11 +1474,15 @@ function startFrequencyGame() {
     });
   }
 
+  gamepadRuntime.activeHook = (gp) => {
+    if (gpJustPressed(gp, 0) || gpJustPressed(gp, 7)) attemptLock();
+  };
   resetRound();
   animId = requestAnimationFrame(loop);
 
   activeMiniGameCleanup = () => {
     stopped = true;
+    gamepadRuntime.activeHook = null;
     if (animId) cancelAnimationFrame(animId);
     canvas.removeEventListener("pointerdown", attemptLock);
     window.removeEventListener("keydown", onKeyDown);
@@ -1303,7 +1502,17 @@ const UNSCRAMBLE_WORDS = [
   { word: "MONITOR", hint: "Display screen output device" },
   { word: "EQUATOR", hint: "0° latitude line around Earth" },
   { word: "FRICTION", hint: "Force opposing sliding motion" },
-  { word: "ALGORITHM", hint: "Step-by-step problem recipe" }
+  { word: "ALGORITHM", hint: "Step-by-step problem recipe" },
+  { word: "OSMOSIS", hint: "Water movement across a semipermeable membrane" },
+  { word: "GALAXY", hint: "Huge system of billions of stars and gas" },
+  { word: "COMPILER", hint: "Translates full program code into machine code" },
+  { word: "NEUTRON", hint: "Neutral particle inside an atomic nucleus" },
+  { word: "DATABASE", hint: "Organized collection of structured data" },
+  { word: "SPECTRUM", hint: "Band of colors produced by splitting light" },
+  { word: "PHOTOSYNTHESIS", hint: "How green plants make food using sunlight" },
+  { word: "VOLCANO", hint: "Mountain opening where molten magma erupts" },
+  { word: "ROUTER", hint: "Device directing data packets across networks" },
+  { word: "MOMENTUM", hint: "Product of an object's mass and velocity" }
 ];
 
 function getCombinedUnscramblePool() {
@@ -1435,6 +1644,8 @@ function startPongGame() {
   let playerPts = 0;
   let aiPts = 0;
 
+  let rally = 0;
+  const trail = [];
   let ball = {
     x: canvas.width / 2,
     y: canvas.height / 2,
@@ -1498,6 +1709,13 @@ function startPongGame() {
   function loop() {
     if (stopped) return;
 
+    const gpPong = getActiveGamepad();
+    if (gpPong) {
+      const gy = gpAxis(gpPong, 1);
+      if (gy !== 0) playerY += gy * 7.5;
+      else if (gpPressed(gpPong, 12)) playerY -= 6.5;
+      else if (gpPressed(gpPong, 13)) playerY += 6.5;
+    }
     if (keys.up) playerY -= 6.5;
     if (keys.down) playerY += 6.5;
     playerY = Math.max(0, Math.min(canvas.height - paddleH, playerY));
@@ -1526,8 +1744,10 @@ function startPongGame() {
       ball.y - ball.r <= playerY + paddleH
     ) {
       const hitOffset = (ball.y - (playerY + paddleH / 2)) / (paddleH / 2);
-      ball.vx = Math.min(9.5, Math.abs(ball.vx) * 1.05);
+      rally += 1;
+      ball.vx = Math.min(10.5, Math.abs(ball.vx) * 1.06);
       ball.vy = hitOffset * 5.2;
+      if (rally % 5 === 0) awardArcadePoints(10);
       playClickSound();
     }
 
@@ -1546,12 +1766,16 @@ function startPongGame() {
 
     if (ball.x + ball.r < 0) {
       aiPts += 1;
+      rally = 0;
+      trail.length = 0;
       syncPongHud();
       playWrongSound();
       serveBall(1);
     } else if (ball.x - ball.r > canvas.width) {
       playerPts += 1;
-      awardArcadePoints(35);
+      awardArcadePoints(35 + Math.min(30, rally * 2));
+      rally = 0;
+      trail.length = 0;
       syncPongHud();
       playCorrectSound();
       serveBall(-1);
@@ -1575,9 +1799,18 @@ function startPongGame() {
     ctx.fillStyle = "#a855f7";
     ctx.fillRect(aiX, aiY, paddleW, paddleH);
 
+    trail.push({ x: ball.x, y: ball.y });
+    if (trail.length > 8) trail.shift();
+    trail.forEach((pt, idx) => {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, ball.r * ((idx + 1) / trail.length) * 0.85, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(34, 211, 238, ${((idx + 1) / trail.length) * 0.35})`;
+      ctx.fill();
+    });
+
     ctx.beginPath();
     ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = rally >= 6 ? "#fbbf24" : "#f8fafc";
     ctx.fill();
 
     animId = requestAnimationFrame(loop);
@@ -2235,7 +2468,7 @@ function setupDeveloperStudioEvents() {
     const ok = await verifyDeveloperPassword(candidate);
     if (!ok) {
       if (lockMsg) {
-        lockMsg.textContent = "Incorrect password. Try Rudra Kumar.";
+        lockMsg.textContent = "Incorrect password. Please try again.";
         lockMsg.style.color = "#fda4af";
       }
       playWrongSound();
@@ -2641,6 +2874,571 @@ function setupDeveloperStudioEvents() {
 }
 
 /* =========================================================================
+   CONTROLLER & CONTROLS ENGINE (KEYBOARD + GAMEPAD API FOR EVERYONE)
+   ========================================================================= */
+
+const CONTROLS_STORAGE_KEY = "qc2027_controls_v1";
+const DEFAULT_CONTROLS = {
+  enabled: true,
+  rumble: true,
+  deadzone: 0.2,
+  quizMode: "abxy"
+};
+
+function loadControlSettings() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CONTROLS_STORAGE_KEY) || "{}");
+    return {
+      enabled: typeof raw.enabled === "boolean" ? raw.enabled : DEFAULT_CONTROLS.enabled,
+      rumble: typeof raw.rumble === "boolean" ? raw.rumble : DEFAULT_CONTROLS.rumble,
+      deadzone: Math.max(0.1, Math.min(0.45, Number(raw.deadzone) || DEFAULT_CONTROLS.deadzone)),
+      quizMode: raw.quizMode === "dpad" ? "dpad" : "abxy"
+    };
+  } catch (_) {
+    return { ...DEFAULT_CONTROLS };
+  }
+}
+
+let controlSettings = loadControlSettings();
+
+function saveControlSettings() {
+  try {
+    localStorage.setItem(CONTROLS_STORAGE_KEY, JSON.stringify(controlSettings));
+  } catch (_) {}
+}
+
+function getActiveGamepad() {
+  if (!controlSettings.enabled || !navigator.getGamepads) return null;
+  const pads = navigator.getGamepads();
+  for (let i = 0; i < pads.length; i++) {
+    if (pads[i] && pads[i].connected) return pads[i];
+  }
+  return null;
+}
+
+function triggerGamepadRumble(durationMs = 120, strong = 0.45, weak = 0.45) {
+  if (!controlSettings.enabled || !controlSettings.rumble) return;
+  const gp = getActiveGamepad();
+  if (gp && gp.vibrationActuator && typeof gp.vibrationActuator.playEffect === "function") {
+    try {
+      gp.vibrationActuator.playEffect("dual-rumble", {
+        startDelay: 0,
+        duration: durationMs,
+        weakMagnitude: weak,
+        strongMagnitude: strong
+      }).catch(() => {});
+    } catch (_) {}
+  }
+}
+
+const gamepadRuntime = {
+  prevButtons: [],
+  quizFocusIdx: 0,
+  meteorAimX: 380,
+  meteorAimY: 215,
+  activeHook: null
+};
+
+function gpPressed(gp, idx) {
+  return Boolean(gp && gp.buttons && gp.buttons[idx] && gp.buttons[idx].pressed);
+}
+
+function gpJustPressed(gp, idx) {
+  const now = gpPressed(gp, idx);
+  const prev = Boolean(gamepadRuntime.prevButtons[idx]);
+  return now && !prev;
+}
+
+function gpAxis(gp, idx) {
+  if (!gp || !gp.axes || typeof gp.axes[idx] !== "number") return 0;
+  const v = gp.axes[idx];
+  return Math.abs(v) < controlSettings.deadzone ? 0 : v;
+}
+
+function syncControllerModalUi() {
+  const gp = getActiveGamepad();
+  const pill = document.getElementById("gpStatusPill");
+  const live = document.getElementById("gpLiveTest");
+  if (pill) {
+    pill.classList.toggle("is-connected", Boolean(gp));
+    pill.textContent = gp
+      ? `🎮 Connected: ${gp.id.slice(0, 42)}`
+      : "⌨️ Laptop Keyboard / Mouse Mode (Plug in or press any controller button)";
+  }
+  if (live) {
+    if (!gp) {
+      live.textContent = "Controller Input: waiting for USB / Bluetooth gamepad...";
+    } else {
+      const pressedNames = [];
+      const names = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "L3", "R3", "Up", "Down", "Left", "Right"];
+      gp.buttons.forEach((b, i) => {
+        if (b && b.pressed) pressedNames.push(names[i] || `B${i}`);
+      });
+      const lx = gpAxis(gp, 0).toFixed(2);
+      const ly = gpAxis(gp, 1).toFixed(2);
+      live.textContent = `Stick: (${lx}, ${ly}) | Pressed: ${pressedNames.length ? pressedNames.join(", ") : "none"}`;
+    }
+  }
+}
+
+function setupControllerModal() {
+  const openBtn = document.getElementById("openControllerBtn");
+  const modal = document.getElementById("controllerModal");
+  const closeBtn = document.getElementById("ctrlCloseBtn");
+  const doneBtn = document.getElementById("ctrlDoneBtn");
+  const resetBtn = document.getElementById("ctrlResetBtn");
+  const enabledChk = document.getElementById("ctrlEnabledChk");
+  const rumbleChk = document.getElementById("ctrlRumbleChk");
+  const deadRange = document.getElementById("ctrlDeadzoneRange");
+  const deadVal = document.getElementById("ctrlDeadzoneVal");
+  const quizSel = document.getElementById("ctrlQuizModeSel");
+
+  function loadForm() {
+    if (enabledChk) enabledChk.checked = controlSettings.enabled;
+    if (rumbleChk) rumbleChk.checked = controlSettings.rumble;
+    if (deadRange) deadRange.value = String(Math.round(controlSettings.deadzone * 100));
+    if (deadVal) deadVal.textContent = `${Math.round(controlSettings.deadzone * 100)}%`;
+    if (quizSel) quizSel.value = controlSettings.quizMode;
+    syncControllerModalUi();
+  }
+
+  function openModal() {
+    loadForm();
+    if (modal) modal.hidden = false;
+    playClickSound();
+  }
+
+  function closeModal() {
+    if (modal) modal.hidden = true;
+    saveControlSettings();
+    playClickSound();
+  }
+
+  if (openBtn) openBtn.addEventListener("click", openModal);
+  if (closeBtn) closeBtn.addEventListener("click", closeModal);
+  if (doneBtn) doneBtn.addEventListener("click", closeModal);
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+  }
+
+  if (enabledChk) {
+    enabledChk.addEventListener("change", () => {
+      controlSettings.enabled = enabledChk.checked;
+      saveControlSettings();
+    });
+  }
+  if (rumbleChk) {
+    rumbleChk.addEventListener("change", () => {
+      controlSettings.rumble = rumbleChk.checked;
+      saveControlSettings();
+      if (controlSettings.rumble) triggerGamepadRumble(120, 0.35, 0.35);
+    });
+  }
+  if (deadRange) {
+    deadRange.addEventListener("input", () => {
+      controlSettings.deadzone = Number(deadRange.value) / 100;
+      if (deadVal) deadVal.textContent = `${deadRange.value}%`;
+      saveControlSettings();
+    });
+  }
+  if (quizSel) {
+    quizSel.addEventListener("change", () => {
+      controlSettings.quizMode = quizSel.value === "dpad" ? "dpad" : "abxy";
+      saveControlSettings();
+    });
+  }
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      controlSettings = { ...DEFAULT_CONTROLS };
+      saveControlSettings();
+      loadForm();
+      playClickSound();
+    });
+  }
+
+  window.addEventListener("gamepadconnected", () => {
+    syncControllerModalUi();
+    triggerGamepadRumble(160, 0.4, 0.4);
+  });
+  window.addEventListener("gamepaddisconnected", syncControllerModalUi);
+
+  function pollGamepadLoop() {
+    const gp = getActiveGamepad();
+    if (modal && !modal.hidden) {
+      syncControllerModalUi();
+    }
+    if (gp) {
+      const quizActive = document.getElementById("quizScreen")?.classList.contains("active");
+      if (quizActive && !gameState.isAnswering) {
+        if (controlSettings.quizMode === "abxy") {
+          // A=0, B=1, X=2, Y=3 -> Options 0, 1, 2, 3
+          if (gpJustPressed(gp, 0)) handleAnswerSelection(0);
+          else if (gpJustPressed(gp, 1)) handleAnswerSelection(1);
+          else if (gpJustPressed(gp, 2)) handleAnswerSelection(2);
+          else if (gpJustPressed(gp, 3)) handleAnswerSelection(3);
+        } else {
+          if (gpJustPressed(gp, 12) || gpJustPressed(gp, 14)) {
+            gamepadRuntime.quizFocusIdx = (gamepadRuntime.quizFocusIdx + 3) % 4;
+          } else if (gpJustPressed(gp, 13) || gpJustPressed(gp, 15)) {
+            gamepadRuntime.quizFocusIdx = (gamepadRuntime.quizFocusIdx + 1) % 4;
+          }
+          document.querySelectorAll("#optionsGrid .option-btn").forEach((b, idx) => {
+            b.style.outline = idx === gamepadRuntime.quizFocusIdx ? "2px solid #22d3ee" : "";
+          });
+          if (gpJustPressed(gp, 0)) {
+            handleAnswerSelection(gamepadRuntime.quizFocusIdx);
+          }
+        }
+      }
+
+      if (typeof gamepadRuntime.activeHook === "function") {
+        gamepadRuntime.activeHook(gp);
+      }
+
+      gamepadRuntime.prevButtons = gp.buttons.map((b) => Boolean(b && b.pressed));
+    } else {
+      gamepadRuntime.prevButtons = [];
+    }
+    requestAnimationFrame(pollGamepadLoop);
+  }
+  requestAnimationFrame(pollGamepadLoop);
+}
+
+/* =========================================================================
+   MINI-GAME 6: NEON NITRO RUSH (ASPHALT-STYLE 3D HIGHWAY RACER)
+   ========================================================================= */
+
+function startRacingGame() {
+  showScreen("racingScreen");
+  const canvas = document.getElementById("racingCanvas");
+  const speedEl = document.getElementById("raceSpeed");
+  const nitroEl = document.getElementById("raceNitro");
+  const shieldsEl = document.getElementById("raceShields");
+  const scoreEl = document.getElementById("raceScore");
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const horizonY = 148;
+
+  let playerX = 0; // -1 (left) to +1 (right)
+  let speed = 145;
+  let nitro = 100;
+  let shields = 3;
+  let localBonus = 0;
+  let roadScroll = 0;
+  let curvePhase = 0;
+  let distMeter = 0;
+  let invulnFrames = 0;
+  let items = [];
+  let spawnTimer = 0;
+  let animId = null;
+  let stopped = false;
+
+  const keys = { left: false, right: false, nitro: false };
+
+  function syncHud() {
+    if (speedEl) speedEl.textContent = String(Math.round(speed));
+    if (nitroEl) nitroEl.textContent = String(Math.round(nitro));
+    if (shieldsEl) shieldsEl.textContent = String(shields);
+    if (scoreEl) scoreEl.textContent = String(localBonus);
+  }
+
+  function resetRace() {
+    playerX = 0;
+    speed = 145;
+    nitro = 100;
+    shields = 3;
+    localBonus = 0;
+    roadScroll = 0;
+    curvePhase = 0;
+    distMeter = 0;
+    invulnFrames = 0;
+    items = [];
+    spawnTimer = 0;
+    syncHud();
+  }
+
+  function spawnRoadEntity() {
+    const lane = [-0.62, 0, 0.62][Math.floor(Math.random() * 3)];
+    const roll = Math.random();
+    let kind = "traffic";
+    if (roll < 0.24) kind = "star";
+    else if (roll < 0.42) kind = "nitro";
+    items.push({
+      lane,
+      z: 0.02, // 0 = horizon, 1 = player
+      kind,
+      hue: kind === "traffic" ? (Math.random() < 0.5 ? "#f43f5e" : "#a855f7") : "#fbbf24"
+    });
+  }
+
+  function onKeyDown(e) {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+    else if (e.code === "Space" || e.key === "w" || e.key === "W" || e.key === "ArrowUp") {
+      if (e.code === "Space") e.preventDefault();
+      keys.nitro = true;
+    }
+  }
+
+  function onKeyUp(e) {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+    else if (e.code === "Space" || e.key === "w" || e.key === "W" || e.key === "ArrowUp") keys.nitro = false;
+  }
+
+  function onPointerMove(e) {
+    const rect = canvas.getBoundingClientRect();
+    const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    playerX = Math.max(-0.85, Math.min(0.85, relX * 1.1));
+  }
+
+  function project(lane, z, curveOffset) {
+    const roadHalfAtPlayer = W * 0.41;
+    const roadHalfAtHorizon = W * 0.06;
+    const y = horizonY + Math.pow(z, 1.45) * (H - horizonY);
+    const halfW = roadHalfAtHorizon + (roadHalfAtPlayer - roadHalfAtHorizon) * Math.pow(z, 1.35);
+    const centerX = W / 2 + curveOffset * (1 - z) * 90;
+    const x = centerX + lane * halfW;
+    return { x, y, halfW, scale: 0.16 + z * 0.95 };
+  }
+
+  function loop() {
+    if (stopped) return;
+
+    const gp = getActiveGamepad();
+    let steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    let nitroInput = keys.nitro;
+    if (gp) {
+      const gx = gpAxis(gp, 0);
+      if (gx !== 0) steerInput = gx;
+      else if (gpPressed(gp, 14)) steerInput = -1;
+      else if (gpPressed(gp, 15)) steerInput = 1;
+      if (gpPressed(gp, 0) || gpPressed(gp, 7)) nitroInput = true;
+    }
+
+    const boosting = shields > 0 && nitroInput && nitro > 1;
+    if (shields > 0) {
+      playerX = Math.max(-0.85, Math.min(0.85, playerX + steerInput * 0.036));
+      if (boosting) {
+        speed = Math.min(295, speed + 4.5);
+        nitro = Math.max(0, nitro - 0.9);
+      } else {
+        speed += (155 - speed) * 0.05;
+        nitro = Math.min(100, nitro + 0.18);
+      }
+
+      const zStep = speed / 8500;
+      roadScroll = (roadScroll + zStep * 6) % 1;
+      curvePhase += zStep * 1.4;
+      distMeter += speed * 0.025;
+      if (distMeter >= 120) {
+        distMeter -= 120;
+        localBonus += awardArcadePoints(10);
+      }
+      if (invulnFrames > 0) invulnFrames -= 1;
+
+      spawnTimer += boosting ? 1.6 : 1;
+      if (spawnTimer >= 34) {
+        spawnTimer = 0;
+        spawnRoadEntity();
+      }
+    }
+
+    const curveOffset = Math.sin(curvePhase);
+
+    // 1. Synthwave Sky & Neon Horizon
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, "#050816");
+    skyGrad.addColorStop(1, "#1e1b4b");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, horizonY);
+
+    // Glowing sun on horizon
+    ctx.beginPath();
+    ctx.arc(W / 2 + curveOffset * 40, horizonY - 14, 46, Math.PI, 0);
+    const sunGrad = ctx.createLinearGradient(0, horizonY - 60, 0, horizonY);
+    sunGrad.addColorStop(0, "#fbbf24");
+    sunGrad.addColorStop(1, "#ec4899");
+    ctx.fillStyle = sunGrad;
+    ctx.fill();
+
+    // Ground
+    ctx.fillStyle = "#070b18";
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+
+    // 2. 3D-Perspective Highway Stripes
+    const strips = 18;
+    for (let i = 0; i < strips; i++) {
+      const z1 = (i + roadScroll) / strips;
+      const z2 = (i + 1 + roadScroll) / strips;
+      if (z1 >= 1) continue;
+      const p1 = project(0, z1, curveOffset);
+      const p2 = project(0, Math.min(1, z2), curveOffset);
+
+      const dark = i % 2 === 0;
+      ctx.fillStyle = dark ? "#0f172a" : "#131f38";
+      ctx.beginPath();
+      ctx.moveTo(p1.x - p1.halfW, p1.y);
+      ctx.lineTo(p1.x + p1.halfW, p1.y);
+      ctx.lineTo(p2.x + p2.halfW, p2.y);
+      ctx.lineTo(p2.x - p2.halfW, p2.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Neon shoulder edges
+      ctx.strokeStyle = boosting ? "#22d3ee" : "#a855f7";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(p1.x - p1.halfW, p1.y);
+      ctx.lineTo(p2.x - p2.halfW, p2.y);
+      ctx.moveTo(p1.x + p1.halfW, p1.y);
+      ctx.lineTo(p2.x + p2.halfW, p2.y);
+      ctx.stroke();
+
+      // Dashed lane dividers
+      if (!dark) {
+        ctx.strokeStyle = "rgba(248, 250, 252, 0.38)";
+        ctx.lineWidth = 2;
+        [-0.33, 0.33].forEach((ln) => {
+          const d1 = project(ln, z1, curveOffset);
+          const d2 = project(ln, Math.min(1, z2), curveOffset);
+          ctx.beginPath();
+          ctx.moveTo(d1.x, d1.y);
+          ctx.lineTo(d2.x, d2.y);
+          ctx.stroke();
+        });
+      }
+    }
+
+    // 3. Update & Draw Traffic / Stars / Nitro Pickups
+    if (shields > 0) {
+      const zMove = speed / 6800;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.z += it.kind === "traffic" ? zMove * 0.72 : zMove;
+        const pos = project(it.lane, Math.min(1.05, it.z), curveOffset);
+
+        if (it.kind === "traffic") {
+          const cw = 48 * pos.scale;
+          const ch = 28 * pos.scale;
+          ctx.fillStyle = it.hue;
+          ctx.fillRect(pos.x - cw / 2, pos.y - ch, cw, ch);
+          ctx.fillStyle = "#090d16";
+          ctx.fillRect(pos.x - cw * 0.34, pos.y - ch * 0.82, cw * 0.68, ch * 0.35);
+          // Tail lights
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(pos.x - cw * 0.42, pos.y - ch * 0.25, cw * 0.18, ch * 0.16);
+          ctx.fillRect(pos.x + cw * 0.24, pos.y - ch * 0.25, cw * 0.18, ch * 0.16);
+        } else {
+          const rad = 15 * pos.scale;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y - rad, rad, 0, Math.PI * 2);
+          ctx.fillStyle = it.kind === "nitro" ? "#22d3ee" : "#fbbf24";
+          ctx.fill();
+          ctx.fillStyle = "#090d16";
+          ctx.font = `bold ${Math.max(10, Math.round(14 * pos.scale))}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(it.kind === "nitro" ? "⚡" : "★", pos.x, pos.y - rad);
+        }
+
+        // Collision check near player car
+        if (it.z >= 0.88 && it.z <= 1.02) {
+          if (Math.abs(it.lane - playerX) < 0.24) {
+            if (it.kind === "star") {
+              localBonus += awardArcadePoints(25);
+              playRewardSound();
+              items.splice(i, 1);
+              continue;
+            } else if (it.kind === "nitro") {
+              nitro = Math.min(100, nitro + 40);
+              localBonus += awardArcadePoints(15);
+              playCorrectSound();
+              items.splice(i, 1);
+              continue;
+            } else if (invulnFrames === 0) {
+              shields = Math.max(0, shields - 1);
+              speed = 110;
+              invulnFrames = 45;
+              playWrongSound();
+              triggerGamepadRumble(220, 0.8, 0.6);
+              items.splice(i, 1);
+              continue;
+            }
+          }
+        }
+        if (it.z > 1.08) items.splice(i, 1);
+      }
+    }
+
+    // 4. Player Supercar
+    const carPos = project(playerX, 0.94, curveOffset);
+    if (invulnFrames % 6 < 4) {
+      const pw = 64;
+      const ph = 34;
+      ctx.fillStyle = boosting ? "#22d3ee" : "#38bdf8";
+      ctx.fillRect(carPos.x - pw / 2, carPos.y - ph, pw, ph);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(carPos.x - 22, carPos.y - ph + 5, 44, 12);
+      // Nitro flames
+      if (boosting) {
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(carPos.x - 20, carPos.y, 12, 10 + Math.random() * 10);
+        ctx.fillRect(carPos.x + 8, carPos.y, 12, 10 + Math.random() * 10);
+      }
+    }
+
+    if (shields <= 0) {
+      ctx.fillStyle = "rgba(7, 11, 20, 0.78)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Race Over!", W / 2, H / 2 - 14);
+      ctx.font = "17px sans-serif";
+      ctx.fillStyle = "#67e8f9";
+      ctx.fillText(`Earned +${localBonus} bonus pts • Tap "Race Again" or Save & Exit`, W / 2, H / 2 + 20);
+    }
+
+    syncHud();
+    animId = requestAnimationFrame(loop);
+  }
+
+  const restartBtn = document.getElementById("restartRacingBtn");
+  const exitBtn = document.getElementById("saveRacingExitBtn");
+
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerdown", onPointerMove);
+  if (restartBtn) restartBtn.addEventListener("click", resetRace);
+  if (exitBtn) {
+    exitBtn.addEventListener("click", () => {
+      updateBonusHeader();
+      showScreen("classScreen");
+    });
+  }
+
+  resetRace();
+  animId = requestAnimationFrame(loop);
+
+  activeMiniGameCleanup = () => {
+    stopped = true;
+    if (animId) cancelAnimationFrame(animId);
+    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keyup", onKeyUp);
+    canvas.removeEventListener("pointermove", onPointerMove);
+    canvas.removeEventListener("pointerdown", onPointerMove);
+    if (restartBtn) restartBtn.removeEventListener("click", resetRace);
+  };
+}
+
+/* =========================================================================
    GLOBAL EVENT WIRING & BOOT
    ========================================================================= */
 
@@ -2715,13 +3513,40 @@ function wireNavigationAndControls() {
   if (openFrequencyBtn) openFrequencyBtn.addEventListener("click", () => { playClickSound(); startFrequencyGame(); });
   if (openUnscrambleBtn) openUnscrambleBtn.addEventListener("click", () => { playClickSound(); startUnscrambleGame(); });
   if (openPongBtn) openPongBtn.addEventListener("click", () => { playClickSound(); startPongGame(); });
+  const openRacingBtn = document.getElementById("openRacingBtn");
+  if (openRacingBtn) openRacingBtn.addEventListener("click", () => { playClickSound(); startRacingGame(); });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   renderClassGrid();
   wireNavigationAndControls();
   setupLifelines();
+  setupControllerModal();
   setupDeveloperStudioEvents();
   applyBrandingFromSettings();
   updateBonusHeader();
+  renderLeaderboard();
+
+  const pInp = document.getElementById("playerNameInput");
+  if (pInp) {
+    try {
+      const saved = localStorage.getItem(PLAYER_NAME_KEY);
+      if (saved) pInp.value = saved;
+    } catch (_) {}
+    pInp.addEventListener("input", () => {
+      try {
+        localStorage.setItem(PLAYER_NAME_KEY, pInp.value.trim());
+      } catch (_) {}
+    });
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const quizActive = document.getElementById("quizScreen")?.classList.contains("active");
+    if (!quizActive || gameState.isAnswering) return;
+    const keyMap = { "1": 0, "2": 1, "3": 2, "4": 3, a: 0, b: 1, c: 2, d: 3 };
+    const idx = keyMap[String(e.key || "").toLowerCase()];
+    if (idx !== undefined) {
+      handleAnswerSelection(idx);
+    }
+  });
 });
