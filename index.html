@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quiz Competition 2027</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -21,6 +21,7 @@
           🕹️ Arcade Bonus: <strong id="headerBonusPts">0</strong>
         </div>
         <div id="musicDeck" class="music-deck" role="group" aria-label="Music: mute or unmute each song"></div>
+        <button id="openControllerBtn" class="icon-btn" type="button" title="Controller &amp; Keyboard Controls">🎮</button>
         <button id="soundToggle" class="icon-btn" type="button" title="Toggle All Sound">🔊</button>
       </div>
     </header>
@@ -31,15 +32,27 @@
         <div class="hero">
           <p class="eyebrow">ANNUAL KNOWLEDGE &amp; ARCADE ARENA • DEV: RUDRA KUMAR &amp; KUMAR PRAKRITI</p>
           <h1>Select Your <span class="grad-text">Class</span></h1>
-          <p class="subtitle">All 100% correct in Easy = MUNCH, Medium/Normal = Milkybar, Hard = Silk!</p>
+          <p id="classRewardSubtitle" class="subtitle">All 100% correct in Easy = MUNCH, Medium/Normal = Milkybar, Hard = Silk!</p>
+          <div class="hero-stats">
+            <span class="hero-stat-pill">📚 5,430 Questions</span>
+            <span class="hero-stat-pill">🎓 Classes 1–10</span>
+            <span class="hero-stat-pill">🧪 6 Subjects</span>
+            <span class="hero-stat-pill">🕹️ 6 Arcade Games</span>
+          </div>
+        </div>
+
+        <div class="player-bar">
+          <label for="playerNameInput">🏅 Player Name</label>
+          <input id="playerNameInput" type="text" maxlength="24" placeholder="Enter your name for Hall of Fame..." />
+          <span id="playerBestBadge" class="player-best-badge">Best: 0 pts</span>
         </div>
 
         <div id="classGrid" class="class-grid"></div>
 
-        <!-- ARCADE MINI-GAMES SUITE (5 ALIGNED CARDS) -->
+        <!-- ARCADE MINI-GAMES SUITE (6 ALIGNED CARDS) -->
         <div class="arcade-suite-header">
           <span class="arcade-tag">BONUS ARCADE SUITE • PLAY ANYTIME</span>
-          <h2>5 Mini-Games to Boost Your Final Score</h2>
+          <h2>6 Mini-Games to Boost Your Final Score</h2>
           <p class="subtitle">Points earned in any mini-game add directly to your final total toward MUNCH, Milkybar &amp; Silk!</p>
         </div>
 
@@ -93,7 +106,19 @@
             </div>
             <button id="openPongBtn" class="arcade-play-btn" type="button">PLAY PING PONG ▶</button>
           </div>
+
+          <div class="arcade-section arcade-game-card">
+            <div class="arcade-info">
+              <div class="big-game-icon" aria-hidden="true">🏎️</div>
+              <span class="arcade-tag">GAME 6 • NITRO HIGHWAY RACER</span>
+              <h3>Neon Nitro Rush</h3>
+              <p>Dodge traffic on a 3D neon highway, grab nitro &amp; stars (+25★ / distance pts). Keyboard &amp; Controller!</p>
+            </div>
+            <button id="openRacingBtn" class="arcade-play-btn" type="button">PLAY NITRO RUSH ▶</button>
+          </div>
         </div>
+
+        <div id="leaderboardBox" class="leaderboard-box"></div>
       </section>
 
       <!-- DEVELOPER STUDIO SCREEN -->
@@ -476,6 +501,29 @@
         </div>
       </section>
 
+      <!-- SEPARATE MINI-GAME 6 SCREEN: NEON NITRO RUSH -->
+      <section id="racingScreen" class="screen">
+        <div class="hud">
+          <div class="hud-pill">🏎️ NEON NITRO RUSH</div>
+          <div class="hud-pill">Speed: <strong id="raceSpeed">140</strong> km/h</div>
+          <div class="hud-pill">Nitro: <strong id="raceNitro">100</strong>%</div>
+          <div class="hud-pill">Shields: <strong id="raceShields">3</strong></div>
+          <div class="hud-pill">Bonus: <strong id="raceScore">0</strong></div>
+        </div>
+
+        <div class="arcade-canvas-wrap">
+          <canvas id="racingCanvas" width="760" height="430"></canvas>
+        </div>
+        <p class="subtitle" style="margin-top: 10px; margin-bottom: 14px; font-size: 0.94rem;">
+          Steer with <strong>A / D</strong>, <strong>← / →</strong>, Touch/Pointer, or <strong>Controller Stick</strong> • Hold <strong>Space / W / Controller A</strong> for Nitro Boost!
+        </p>
+
+        <div class="lifelines">
+          <button id="restartRacingBtn" class="life-btn" type="button">🔄 Race Again</button>
+          <button id="saveRacingExitBtn" class="back-btn" style="margin-top: 0;" type="button">✔ Save Points &amp; Back to Main Page</button>
+        </div>
+      </section>
+
       <!-- PAGE 2A: CLASSES 1 TO 5 -->
       <section id="subjectScreen1to5" class="screen">
         <div class="stage-banner junior">STAGE 1 • JUNIOR WING (CLASSES 1 – 5)</div>
@@ -514,7 +562,7 @@
         <div class="hero compact">
           <p id="levelContextTag" class="eyebrow">CLASS • SUBJECT</p>
           <h2>Select <span class="grad-text">Difficulty</span></h2>
-          <p class="subtitle">100% all correct unlocks MUNCH (Easy), Milkybar (Medium), or Silk (Hard)!</p>
+          <p id="levelRewardSubtitle" class="subtitle">100% all correct unlocks MUNCH (Easy), Milkybar (Medium), or Silk (Hard)!</p>
         </div>
 
         <div class="level-grid">
@@ -559,6 +607,7 @@
         </div>
 
         <div class="question-card">
+          <div class="timer-track"><div id="timerBarFill" class="timer-fill"></div></div>
           <h2 id="questionText" class="question-text">Loading question...</h2>
           <div id="optionsGrid" class="options-grid"></div>
         </div>
@@ -598,6 +647,65 @@
       <span>•</span>
       <span id="footerDevNames">Developers: Rudra Kumar &amp; Kumar Prakriti</span>
     </footer>
+  </div>
+
+  <!-- CONTROLLER & CONTROLS SETTINGS MODAL (PUBLIC ACCESS) -->
+  <div id="controllerModal" class="gate-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="ctrlModalTitle">
+    <div class="gate-card ctrl-modal-card">
+      <div class="studio-box-header">
+        <h3 id="ctrlModalTitle">🎮 Controller &amp; Laptop Controls</h3>
+        <button id="ctrlCloseBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="gpStatusPill" class="ctrl-status-pill">⌨️ Laptop Keyboard / Mouse Mode (Plug in or press any controller button)</div>
+      <div id="gpLiveTest" class="ctrl-live-box">Controller Input: waiting for USB / Bluetooth gamepad...</div>
+
+      <div class="audio-toggles">
+        <label class="studio-checkbox">
+          <input id="ctrlEnabledChk" type="checkbox" checked />
+          <span>Enable Gamepad Controller Support (Quiz + All 6 Arcade Games)</span>
+        </label>
+        <label class="studio-checkbox">
+          <input id="ctrlRumbleChk" type="checkbox" checked />
+          <span>Enable Controller Vibration / Rumble on Nitro, Hits &amp; Rewards</span>
+        </label>
+      </div>
+
+      <div class="studio-opts-grid" style="margin-bottom: 14px;">
+        <label class="studio-field">
+          <span>Stick Deadzone <b id="ctrlDeadzoneVal">20%</b></span>
+          <input id="ctrlDeadzoneRange" type="range" min="10" max="45" value="20" />
+        </label>
+        <label class="studio-field">
+          <span>Quiz Answer Buttons</span>
+          <select id="ctrlQuizModeSel">
+            <option value="abxy">A / B / X / Y = Options A / B / C / D</option>
+            <option value="dpad">D-Pad + A to Select</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="ctrl-grid">
+        <div class="ctrl-map-box">
+          <h4>💻 Normal Laptop Controls</h4>
+          <div>• <strong>Quiz:</strong> Keys <code>1–4</code> or <code>A–D</code>, Mouse click</div>
+          <div>• <strong>Neon Nitro Rush:</strong> <code>A/D</code> or <code>←/→</code> steer, <code>Space/W</code> Nitro</div>
+          <div>• <strong>Ping Pong:</strong> <code>W/S</code>, <code>↑/↓</code>, or Mouse/Touch</div>
+          <div>• <strong>Frequency Lock:</strong> <code>Space</code>, <code>Enter</code>, or Click</div>
+        </div>
+        <div class="ctrl-map-box">
+          <h4>🎮 Gamepad Controller</h4>
+          <div>• <strong>Quiz:</strong> <code>A/B/X/Y</code> (or Cross/Circle/Square/Triangle)</div>
+          <div>• <strong>Neon Nitro Rush:</strong> Left Stick steer, <code>A/RT</code> Nitro</div>
+          <div>• <strong>Meteor Star:</strong> Left Stick aims crosshair + <code>A</code> blasts</div>
+          <div>• <strong>Ping Pong / Lock:</strong> Left Stick move, <code>A</code> locks</div>
+        </div>
+      </div>
+
+      <div class="studio-form-actions" style="justify-content: flex-end;">
+        <button id="ctrlResetBtn" class="secondary-btn" type="button">↺ Reset Defaults</button>
+        <button id="ctrlDoneBtn" class="primary-btn" type="button">✔ Save &amp; Close</button>
+      </div>
+    </div>
   </div>
 
   <!-- DEVELOPER PASSWORD GATE -->
